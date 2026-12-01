@@ -64,7 +64,6 @@ export const gitHost = defineProvider({
           returns: v.union(
             v.object({ status: v.literal("issued"), url: v.string(), expiresAt: v.union(v.number(), v.null()) }),
             v.object({ status: v.literal("missing") }),
-            v.object({ status: v.literal("refused"), reason: v.string() }),
           ),
           requires: "read",
         },

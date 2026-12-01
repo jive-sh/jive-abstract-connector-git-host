@@ -1,0 +1,77 @@
+import { v } from "convex/values";
+import { defineProvider, defineResourceType, segmentedId, type ProviderComponentApi } from "jive-abstract-connector";
+
+const organizationId = segmentedId({ parts: [{ name: "organization", allowed: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/ }], ignoresCase: true, reach: "organization" });
+const repositoryId = segmentedId({ parts: [{ name: "organization", allowed: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/ }, { name: "name", allowed: /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/ }], ignoresCase: true, reach: "organization" });
+
+const visibility = v.union(v.literal("public"), v.literal("private"));
+
+/**
+ * A git host: the organizations it has and the repositories in them. A repository is created with its default branch
+ * protected against force pushes and deletion, administrators included (Alex, 2026-11-30: "some kind of protected
+ * branches setup that occurs when provisioning a code repo"). Where the host's plan refuses that, `create` refuses the
+ * repository rather than answering it ready.
+ */
+export const gitHost = defineProvider({
+  kind: "git-host",
+  resourceTypes: {
+    organization: defineResourceType({
+      module: "organizations",
+      spec: v.object({ name: v.string() }),
+      resource: v.object({ id: v.string(), name: v.string(), url: v.string() }),
+      changes: v.object({}),
+      parent: v.object({}),
+      id: organizationId,
+      createdIn: { id: organizationId, read: ({ name }) => organizationId.ofParts({ organization: name }), write: (spec, { parts }) => ({ ...spec, name: parts["organization"]! }) },
+      listedIn: { id: null, read: () => "everything", write: (parent) => parent },
+      idAfter: () => "unchanged",
+      permissions: ["read", "administer"],
+      requires: { create: "administer", get: "read", list: "read", update: "administer", remove: "administer" },
+      operations: {},
+    }),
+    repository: defineResourceType({
+      module: "repositories",
+      spec: v.object({ organization: v.string(), name: v.string(), visibility, defaultBranch: v.string() }),
+      resource: v.object({
+        id: v.string(),
+        /** The host's own lasting id, which a grant may pin: a name can be given to another repository later. */
+        immutableId: v.string(),
+        organization: v.string(),
+        name: v.string(),
+        visibility,
+        defaultBranch: v.string(),
+        /** Whether force pushes to and deletion of the default branch are refused, for administrators too. */
+        protected: v.boolean(),
+        url: v.string(),
+      }),
+      changes: v.object({ name: v.optional(v.string()), visibility: v.optional(visibility), protected: v.optional(v.literal(true)) }),
+      parent: v.object({ organization: v.string() }),
+      id: repositoryId,
+      createdIn: {
+        id: repositoryId,
+        read: ({ organization, name }) => repositoryId.ofParts({ organization, name }),
+        write: (spec, { parts }) => ({ ...spec, organization: parts["organization"]!, name: parts["name"]! }),
+      },
+      listedIn: { id: organizationId, read: ({ organization }) => organizationId.parse(organization), write: (parent, { parts }) => ({ ...parent, organization: parts["organization"]! }) },
+      idAfter: ({ parts }, { name }) => name === undefined ? "unchanged" : repositoryId.ofParts({ organization: parts["organization"]!, name }),
+      permissions: ["read", "provision", "administer"],
+      // `update` can rename a repository or make it public, so it is its own permission, never a deploy job's.
+      requires: { create: "provision", get: "read", list: "read", update: "administer", remove: "administer" },
+      operations: {
+        /** A short-lived address one commit's source downloads from: what a build fetches a private sibling with. */
+        archiveLink: {
+          args: { ref: v.string() },
+          returns: v.union(
+            v.object({ status: v.literal("issued"), url: v.string(), expiresAt: v.union(v.number(), v.null()) }),
+            v.object({ status: v.literal("missing") }),
+            v.object({ status: v.literal("refused"), reason: v.string() }),
+          ),
+          requires: "read",
+        },
+      },
+    }),
+  },
+});
+
+/** The functions a git host connector exposes, as the build checks them. */
+export type GitHostComponentApi<Name extends string | undefined = string | undefined> = ProviderComponentApi<typeof gitHost, Name>;

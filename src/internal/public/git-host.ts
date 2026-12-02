@@ -54,7 +54,7 @@ export const gitHost = defineProvider({
       },
       listedIn: { id: organizationId, read: ({ organization }) => organizationId.parse(organization), write: (parent, { parts }) => ({ ...parent, organization: parts["organization"]! }) },
       idAfter: ({ parts }, { name }) => name === undefined ? "unchanged" : repositoryId.ofParts({ organization: parts["organization"]!, name }),
-      permissions: ["read", "provision", "administer"],
+      permissions: ["read", "provision", "administer", "write-source"],
       // `update` can rename a repository or make it public, so it is its own permission, never a deploy job's.
       requires: { create: "provision", get: "read", list: "read", update: "administer", remove: "administer" },
       operations: {
@@ -66,6 +66,23 @@ export const gitHost = defineProvider({
             v.object({ status: v.literal("missing") }),
           ),
           requires: "read",
+        },
+        /** Appends one commit to the pinned repository when the branch still has the prepared head. */
+        commitSource: {
+          args: {
+            repositoryImmutableId: v.string(),
+            ownerImmutableId: v.string(),
+            branch: v.string(),
+            expectedHead: v.string(),
+            title: v.string(),
+            files: v.array(v.object({ path: v.string(), contents: v.string() })),
+          },
+          returns: v.union(
+            v.object({ status: v.literal("committed"), commit: v.string() }),
+            v.object({ status: v.literal("conflict") }),
+            v.object({ status: v.literal("missing") }),
+          ),
+          requires: "write-source",
         },
       },
     }),

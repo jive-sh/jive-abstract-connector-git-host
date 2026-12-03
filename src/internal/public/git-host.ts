@@ -67,6 +67,14 @@ export const gitHost = defineProvider({
           ),
           requires: "read",
         },
+        /** Dispatches the pinned repository's standard caller and returns GitHub's run ID. */
+        dispatchLockPreparation: {
+          args: { repositoryImmutableId: v.string(), ownerImmutableId: v.string(), branch: v.string(),
+            expectedHead: v.string(), package: v.string(), version: v.string() },
+          returns: v.union(v.object({ status: v.literal("dispatched"), runId: v.string() }),
+            v.object({ status: v.literal("conflict") }), v.object({ status: v.literal("missing") })),
+          requires: "write-source",
+        },
         /** Appends one commit to the pinned repository when the branch still has the prepared head. */
         commitSource: {
           args: {

@@ -70,6 +70,12 @@ export const gitHost = defineProvider({
           ),
           requires: "read",
         },
+        /** Read-only probe of the connected account's source-write access to the pinned repository. */
+        sourceWriteAccess: {
+          args: { repositoryImmutableId: v.string(), ownerImmutableId: v.string() },
+          returns: v.object({ writable: v.boolean() }),
+          requires: "read",
+        },
         /** Dispatches the pinned repository's standard caller and returns GitHub's run ID. */
         dispatchLockPreparation: {
           args: { repositoryImmutableId: v.string(), ownerImmutableId: v.string(), branch: v.string(),

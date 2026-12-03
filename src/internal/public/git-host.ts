@@ -58,9 +58,12 @@ export const gitHost = defineProvider({
       // `update` can rename a repository or make it public, so it is its own permission, never a deploy job's.
       requires: { create: "provision", get: "read", list: "read", update: "administer", remove: "administer" },
       operations: {
-        /** A short-lived address one commit's source downloads from: what a build fetches a private sibling with. */
+        /** A short-lived archive address. A pinned read verifies both immutable IDs and requires a full commit SHA. */
         archiveLink: {
-          args: { ref: v.string() },
+          args: {
+            ref: v.string(),
+            pin: v.optional(v.object({ repositoryImmutableId: v.string(), ownerImmutableId: v.string() })),
+          },
           returns: v.union(
             v.object({ status: v.literal("issued"), url: v.string(), expiresAt: v.union(v.number(), v.null()) }),
             v.object({ status: v.literal("missing") }),

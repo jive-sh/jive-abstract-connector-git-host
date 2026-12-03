@@ -3,7 +3,7 @@
   "license": "MIT",
   "name": "jive-abstract-connector-git-host",
   "description": "The Jive abstract for git hosts: organizations and repositories. A connector of one is a Convex component exposing the functions this contract names.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "type": "module",
   "peerDependencies": {
     "convex": "^1.48.0",
